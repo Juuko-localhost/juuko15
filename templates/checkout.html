@@ -1,0 +1,272 @@
+{% extends "base.html" %}
+
+{% block title %}Checkout - SmartBite Restaurant{% endblock %}
+
+{% block content %}
+<div class="py-4 bg-white border-bottom">
+    <div class="container">
+        <h1 class="fw-bold mb-1">Checkout & Order Placement</h1>
+        <p class="text-muted mb-0">Complete your delivery details to confirm your order.</p>
+    </div>
+</div>
+
+<div class="container py-5">
+    <div class="row g-4" id="checkoutContainer">
+        <!-- Main Form Column -->
+        <div class="col-lg-7">
+            <div class="bg-white rounded-4 border shadow-sm p-4 mb-4">
+                <h5 class="fw-bold text-success mb-3">
+                    <i class="fas fa-user-edit me-2"></i> 1. Contact & Customer Information
+                </h5>
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold small">Full Name <span class="text-danger">*</span></label>
+                        <input type="text" id="custName" class="form-control" placeholder="e.g. John Mukasa" 
+                               value="{{ current_user.name if current_user else '' }}" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold small">Phone Number <span class="text-danger">*</span></label>
+                        <input type="tel" id="custPhone" class="form-control" placeholder="e.g. +256 700 123 456" 
+                               value="{{ current_user.phone if current_user else '' }}" required>
+                    </div>
+                </div>
+
+                <hr class="my-4">
+
+                <h5 class="fw-bold text-success mb-3">
+                    <i class="fas fa-map-marker-alt me-2"></i> 2. Order Type & Delivery Details
+                </h5>
+
+                <!-- Order Type Radios -->
+                <div class="row g-3 mb-3">
+                    <div class="col-6">
+                        <div class="form-check p-3 border rounded-3 h-100" style="cursor: pointer;" onclick="document.getElementById('typeDelivery').checked=true; handleOrderTypeChange();">
+                            <input class="form-check-input" type="radio" name="orderType" id="typeDelivery" value="delivery" checked onchange="handleOrderTypeChange()">
+                            <label class="form-check-label fw-bold d-block" for="typeDelivery">
+                                <i class="fas fa-motorcycle text-success me-1"></i> Home / Office Delivery
+                            </label>
+                            <small class="text-muted">Delivered directly to your door in Kampala (UGX 3,000).</small>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="form-check p-3 border rounded-3 h-100" style="cursor: pointer;" onclick="document.getElementById('typeTakeaway').checked=true; handleOrderTypeChange();">
+                            <input class="form-check-input" type="radio" name="orderType" id="typeTakeaway" value="takeaway" onchange="handleOrderTypeChange()">
+                            <label class="form-check-label fw-bold d-block" for="typeTakeaway">
+                                <i class="fas fa-shopping-bag text-warning me-1"></i> Restaurant Pickup / Takeaway
+                            </label>
+                            <small class="text-muted">Collect hot at Plot 48, Kimathi Avenue (No delivery fee).</small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Delivery Address Field -->
+                <div id="addressGroup">
+                    <label class="form-label fw-semibold small">Delivery Address <span class="text-danger">*</span></label>
+                    <textarea id="deliveryAddress" class="form-control" rows="3" 
+                              placeholder="Enter street, apartment/house number, floor or landmark (e.g. Plot 14, Acacia Avenue, Kololo)"></textarea>
+                </div>
+
+                <hr class="my-4">
+
+                <h5 class="fw-bold text-success mb-3">
+                    <i class="fas fa-money-bill-wave me-2"></i> 3. Payment Method
+                </h5>
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <div class="form-check p-3 border rounded-3 h-100" style="cursor: pointer;" onclick="document.getElementById('payCash').checked=true;">
+                            <input class="form-check-input" type="radio" name="paymentMethod" id="payCash" value="cash_on_delivery" checked>
+                            <label class="form-check-label fw-bold d-block" for="payCash">
+                                <i class="fas fa-hand-holding-usd text-success me-1"></i> Cash on Delivery
+                            </label>
+                            <small class="text-muted">Pay driver when your food arrives.</small>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-check p-3 border rounded-3 h-100" style="cursor: pointer;" onclick="document.getElementById('payRestaurant').checked=true;">
+                            <input class="form-check-input" type="radio" name="paymentMethod" id="payRestaurant" value="pay_at_restaurant">
+                            <label class="form-check-label fw-bold d-block" for="payRestaurant">
+                                <i class="fas fa-cash-register text-warning me-1"></i> Pay at Restaurant
+                            </label>
+                            <small class="text-muted">Pay at cashier counter upon pickup.</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Order Summary Column -->
+        <div class="col-lg-5">
+            <div class="bg-white rounded-4 border shadow-sm p-4 sticky-top" style="top: 100px;">
+                <h5 class="fw-bold mb-3">Review Your Order</h5>
+
+                <!-- Items list -->
+                <div id="checkoutItemsList" class="mb-3" style="max-height: 280px; overflow-y: auto;">
+                    <!-- Filled by JS -->
+                </div>
+
+                <div class="border-top pt-3">
+                    <div class="d-flex justify-content-between py-1">
+                        <span class="text-muted">Subtotal:</span>
+                        <span class="fw-bold" id="checkoutSubtotal">UGX 0</span>
+                    </div>
+                    <div class="d-flex justify-content-between py-1">
+                        <span class="text-muted">Delivery Fee:</span>
+                        <span class="fw-semibold" id="checkoutDeliveryFee">UGX 3,000</span>
+                    </div>
+                    <div class="d-flex justify-content-between py-2 border-top border-bottom my-2">
+                        <span class="h5 fw-bold mb-0">Total Amount:</span>
+                        <span class="h5 fw-bold text-success mb-0" id="checkoutTotal">UGX 0</span>
+                    </div>
+                </div>
+
+                <button type="button" id="confirmOrderBtn" class="btn btn-smartbite-accent w-100 py-3 rounded-pill fw-bold fs-6 mt-3" onclick="submitOrder()">
+                    <i class="fas fa-check-circle me-2"></i> Confirm & Place Order
+                </button>
+
+                <div class="text-center mt-3">
+                    <a href="{{ url_for('cart') }}" class="text-muted small text-decoration-none">
+                        <i class="fas fa-arrow-left me-1"></i> Modify Cart
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+let currentDeliveryFee = 3000;
+
+function handleOrderTypeChange() {
+    const isDelivery = document.getElementById('typeDelivery').checked;
+    const addressGroup = document.getElementById('addressGroup');
+    const deliveryRadio = document.getElementById('payCash');
+    const takeawayRadio = document.getElementById('payRestaurant');
+
+    if (isDelivery) {
+        addressGroup.style.display = 'block';
+        currentDeliveryFee = 3000;
+        deliveryRadio.checked = true;
+    } else {
+        addressGroup.style.display = 'none';
+        currentDeliveryFee = 0;
+        takeawayRadio.checked = true;
+    }
+
+    renderCheckoutSummary();
+}
+
+function renderCheckoutSummary() {
+    const cart = getCart();
+    const itemsContainer = document.getElementById('checkoutItemsList');
+    const subtotalElem = document.getElementById('checkoutSubtotal');
+    const feeElem = document.getElementById('checkoutDeliveryFee');
+    const totalElem = document.getElementById('checkoutTotal');
+
+    if (!cart || cart.length === 0) {
+        window.location.href = '/cart';
+        return;
+    }
+
+    const subtotal = getCartSubtotal();
+    const total = subtotal + currentDeliveryFee;
+
+    itemsContainer.innerHTML = cart.map(item => `
+        <div class="d-flex align-items-center justify-content-between py-2 border-bottom">
+            <div class="d-flex align-items-center gap-2">
+                <span class="badge bg-light text-dark border">${item.quantity}x</span>
+                <div>
+                    <div class="fw-semibold text-dark small">${item.name}</div>
+                    <small class="text-muted">${formatUGX(item.price)} each</small>
+                </div>
+            </div>
+            <div class="fw-bold small text-end">${formatUGX(item.price * item.quantity)}</div>
+        </div>
+    `).join('');
+
+    subtotalElem.textContent = formatUGX(subtotal);
+    feeElem.textContent = currentDeliveryFee === 0 ? 'FREE (Takeaway)' : formatUGX(currentDeliveryFee);
+    totalElem.textContent = formatUGX(total);
+}
+
+async function submitOrder() {
+    const cart = getCart();
+    if (!cart || cart.length === 0) {
+        showToast('Your cart is empty. Please add items first.', 'error');
+        return;
+    }
+
+    const name = document.getElementById('custName').value.trim();
+    const phone = document.getElementById('custPhone').value.trim();
+    const isDelivery = document.getElementById('typeDelivery').checked;
+    const orderType = isDelivery ? 'delivery' : 'takeaway';
+    const address = isDelivery ? document.getElementById('deliveryAddress').value.trim() : 'Pickup at SmartBite Restaurant';
+    const paymentMethod = document.querySelector('input[name="paymentMethod"]:checked').value;
+
+    // Validation
+    if (!name) {
+        showToast('Please enter your full name.', 'error');
+        document.getElementById('custName').focus();
+        return;
+    }
+    if (!phone) {
+        showToast('Please enter your contact phone number.', 'error');
+        document.getElementById('custPhone').focus();
+        return;
+    }
+    if (isDelivery && !address) {
+        showToast('Please enter a delivery address.', 'error');
+        document.getElementById('deliveryAddress').focus();
+        return;
+    }
+
+    const btn = document.getElementById('confirmOrderBtn');
+    btn.disabled = true;
+    btn.innerHTML = `<span class="spinner-border spinner-border-sm me-2" role="status"></span>Placing Order in MongoDB...`;
+
+    try {
+        const payload = {
+            customer_name: name,
+            customer_phone: phone,
+            order_type: orderType,
+            delivery_address: address,
+            payment_method: paymentMethod,
+            items: cart.map(i => ({ id: i.id, quantity: i.quantity }))
+        };
+
+        const response = await fetch('/api/orders', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || 'Failed to place order.');
+        }
+
+        // Order placed successfully!
+        clearCart();
+        showToast('Order placed successfully! Redirecting...', 'success');
+        
+        setTimeout(() => {
+            window.location.href = `/tracking/${data.order.order_number}`;
+        }, 800);
+
+    } catch (e) {
+        console.error('Order submission error:', e);
+        showToast(e.message, 'error');
+        btn.disabled = false;
+        btn.innerHTML = `<i class="fas fa-check-circle me-2"></i> Confirm & Place Order`;
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    handleOrderTypeChange();
+});
+</script>
+{% endblock %}

@@ -1,0 +1,113 @@
+{% extends "admin_base.html" %}
+
+{% block page_title %}Registered Customers{% endblock %}
+
+{% block content %}
+<div class="bg-white rounded-4 border shadow-sm p-4 mb-4">
+    <!-- Toolbar -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <h5 class="fw-bold mb-1">Customer Accounts</h5>
+            <p class="text-muted small mb-0">Registered clients retrieved from the MongoDB <code>users</code> collection.</p>
+        </div>
+
+        <div class="input-group" style="max-width: 340px;">
+            <span class="input-group-text bg-white text-muted"><i class="fas fa-search"></i></span>
+            <input type="text" id="custSearchInput" class="form-control" placeholder="Search by name, email or phone...">
+        </div>
+    </div>
+
+    <!-- Customers Table -->
+    <div class="table-responsive">
+        <table class="table align-middle custom-table">
+            <thead>
+                <tr>
+                    <th>Customer Name</th>
+                    <th>Email Address</th>
+                    <th>Phone Number</th>
+                    <th>Joined Date</th>
+                    <th class="text-center">Total Orders</th>
+                    <th class="text-end">Lifetime Spend</th>
+                </tr>
+            </thead>
+            <tbody id="customersTableBody">
+                <tr>
+                    <td colspan="6" class="text-center py-4 text-muted">
+                        <div class="spinner-border spinner-border-sm text-success me-2"></div> Loading customer profiles...
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+let allCustomers = [];
+
+async function loadCustomers() {
+    const tbody = document.getElementById('customersTableBody');
+    try {
+        const response = await fetch('/api/customers');
+        if (!response.ok) throw new Error('Failed to fetch customers');
+        allCustomers = await response.json();
+
+        renderCustomersTable();
+    } catch (e) {
+        console.error('Customer fetch error:', e);
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-danger">${e.message}</td></tr>`;
+    }
+}
+
+function renderCustomersTable() {
+    const tbody = document.getElementById('customersTableBody');
+    const search = document.getElementById('custSearchInput').value.trim().toLowerCase();
+
+    let filtered = allCustomers;
+    if (search) {
+        filtered = filtered.filter(c => 
+            c.full_name.toLowerCase().includes(search) ||
+            c.email.toLowerCase().includes(search) ||
+            (c.phone && c.phone.toLowerCase().includes(search))
+        );
+    }
+
+    if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-muted">No customer profiles found.</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = filtered.map(c => `
+        <tr>
+            <td>
+                <div class="d-flex align-items-center gap-2">
+                    <div class="bg-success-subtle text-success rounded-circle d-flex align-items-center justify-content-center fw-bold" style="width: 36px; height: 36px; font-size: 0.9rem;">
+                        ${c.full_name.charAt(0).toUpperCase()}
+                    </div>
+                    <div class="fw-bold text-dark">${c.full_name}</div>
+                </div>
+            </td>
+            <td>
+                <span class="text-muted small">${c.email}</span>
+            </td>
+            <td>
+                <span class="small">${c.phone || '<span class="text-muted">N/A</span>'}</span>
+            </td>
+            <td class="small text-muted">
+                ${c.created_at ? new Date(c.created_at).toLocaleDateString() : 'N/A'}
+            </td>
+            <td class="text-center">
+                <span class="badge bg-light text-dark border px-2 py-1">${c.total_orders || 0} order(s)</span>
+            </td>
+            <td class="text-end fw-bold text-success">
+                ${formatUGX(c.total_spent || 0)}
+            </td>
+        </tr>
+    `).join('');
+}
+
+document.getElementById('custSearchInput').addEventListener('input', renderCustomersTable);
+document.addEventListener('DOMContentLoaded', loadCustomers);
+</script>
+{% endblock %}

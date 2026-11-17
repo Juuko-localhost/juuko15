@@ -1,0 +1,291 @@
+{% extends "admin_base.html" %}
+
+{% block page_title %}Customer Orders Management{% endblock %}
+
+{% block content %}
+<div class="bg-white rounded-4 border shadow-sm p-4 mb-4">
+    <!-- Filters & Search Toolbar -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <!-- Status Filter Tabs -->
+        <div class="btn-group flex-wrap" role="group" id="statusFilterTabs">
+            <button type="button" class="btn btn-outline-success active" data-status="All" onclick="filterOrderStatus('All')">
+                All Orders
+            </button>
+            <button type="button" class="btn btn-outline-warning" data-status="Pending" onclick="filterOrderStatus('Pending')">
+                Pending
+            </button>
+            <button type="button" class="btn btn-outline-info" data-status="Confirmed" onclick="filterOrderStatus('Confirmed')">
+                Confirmed
+            </button>
+            <button type="button" class="btn btn-outline-primary" data-status="Preparing" onclick="filterOrderStatus('Preparing')">
+                Preparing
+            </button>
+            <button type="button" class="btn btn-outline-danger" data-status="Ready" onclick="filterOrderStatus('Ready')">
+                Ready
+            </button>
+            <button type="button" class="btn btn-outline-success" data-status="Completed" onclick="filterOrderStatus('Completed')">
+                Completed
+            </button>
+            <button type="button" class="btn btn-outline-secondary" data-status="Cancelled" onclick="filterOrderStatus('Cancelled')">
+                Cancelled
+            </button>
+        </div>
+
+        <!-- Search Input -->
+        <div class="input-group" style="max-width: 340px;">
+            <span class="input-group-text bg-white text-muted"><i class="fas fa-search"></i></span>
+            <input type="text" id="orderSearchInput" class="form-control" placeholder="Search order #, customer, phone...">
+        </div>
+    </div>
+
+    <!-- Orders Table -->
+    <div class="table-responsive">
+        <table class="table align-middle custom-table">
+            <thead>
+                <tr>
+                    <th>Order #</th>
+                    <th>Date & Time</th>
+                    <th>Customer</th>
+                    <th>Type & Address</th>
+                    <th>Items</th>
+                    <th>Total</th>
+                    <th>Status</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody id="ordersTableBody">
+                <tr>
+                    <td colspan="8" class="text-center py-4 text-muted">
+                        <div class="spinner-border spinner-border-sm text-success me-2"></div> Loading orders from MongoDB...
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Order Detail Modal -->
+<div class="modal fade" id="adminOrderModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header border-bottom">
+                <h5 class="modal-title fw-bold" id="adminOrderModalTitle">Order Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4" id="adminOrderModalBody">
+                <!-- Loaded dynamically -->
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+let currentOrdersList = [];
+let activeStatusFilter = 'All';
+const STATUS_OPTIONS = ["Pending", "Confirmed", "Preparing", "Ready", "Completed", "Cancelled"];
+
+function getStatusBadgeClass(status) {
+    switch (status) {
+        case 'Pending': return 'status-pending';
+        case 'Confirmed': return 'status-confirmed';
+        case 'Preparing': return 'status-preparing';
+        case 'Ready': return 'status-ready';
+        case 'Completed': return 'status-completed';
+        case 'Cancelled': return 'status-cancelled';
+        default: return 'status-pending';
+    }
+}
+
+async function loadAdminOrders() {
+    const tbody = document.getElementById('ordersTableBody');
+    const search = document.getElementById('orderSearchInput').value.trim();
+
+    try {
+        let url = `/api/orders?status=${encodeURIComponent(activeStatusFilter)}&search=${encodeURIComponent(search)}`;
+        const response = await fetch(url);
+        if (!response.ok) throw new Error('Failed to load orders');
+        currentOrdersList = await response.json();
+
+        if (currentOrdersList.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="8" class="text-center py-4 text-muted">No orders matching the selected criteria.</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = currentOrdersList.map(o => `
+            <tr>
+                <td>
+                    <a href="javascript:void(0)" class="fw-bold text-success text-decoration-none" onclick="openOrderModal('${o.id}')">
+                        ${o.order_number}
+                    </a>
+                </td>
+                <td class="small text-muted">
+                    <div>${new Date(o.created_at).toLocaleDateString()}</div>
+                    <div style="font-size: 0.72rem;">${new Date(o.created_at).toLocaleTimeString()}</div>
+                </td>
+                <td>
+                    <div class="fw-bold small">${o.customer_name}</div>
+                    <small class="text-muted">${o.customer_phone}</small>
+                </td>
+                <td class="small">
+                    <span class="badge bg-light text-dark border text-capitalize mb-1">${o.order_type}</span>
+                    <div class="text-truncate text-muted" style="max-width: 180px;">${o.delivery_address}</div>
+                </td>
+                <td class="small">
+                    <span class="fw-semibold">${o.items.length} item(s)</span>
+                    <div class="text-muted text-truncate" style="max-width: 160px; font-size: 0.75rem;">
+                        ${o.items.map(i => `${i.quantity}x ${i.name}`).join(', ')}
+                    </div>
+                </td>
+                <td class="fw-bold text-success">
+                    ${formatUGX(o.total)}
+                </td>
+                <td>
+                    <select class="form-select form-select-sm fw-semibold" style="min-width: 130px;" onchange="updateOrderStatus('${o.id}', this.value)">
+                        ${STATUS_OPTIONS.map(st => `
+                            <option value="${st}" ${st === o.order_status ? 'selected' : ''}>${st}</option>
+                        `).join('')}
+                    </select>
+                </td>
+                <td class="text-end">
+                    <button class="btn btn-sm btn-smartbite-outline py-1 px-3" onclick="openOrderModal('${o.id}')">
+                        <i class="fas fa-eye me-1"></i> Details
+                    </button>
+                </td>
+            </tr>
+        `).join('');
+
+    } catch (e) {
+        console.error('Orders error:', e);
+        tbody.innerHTML = `<tr><td colspan="8" class="text-center py-4 text-danger">${e.message}</td></tr>`;
+    }
+}
+
+function filterOrderStatus(status) {
+    activeStatusFilter = status;
+    document.querySelectorAll('#statusFilterTabs button').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.status === status);
+    });
+    loadAdminOrders();
+}
+
+async function updateOrderStatus(orderId, newStatus) {
+    try {
+        const response = await fetch(`/api/orders/${orderId}/status`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: newStatus })
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Failed to update order status');
+
+        showToast(`Order status updated to "${newStatus}"!`, 'success');
+        loadAdminOrders();
+    } catch (e) {
+        showToast(e.message, 'error');
+        loadAdminOrders();
+    }
+}
+
+async function openOrderModal(orderId) {
+    try {
+        const response = await fetch(`/api/orders/${orderId}`);
+        const order = await response.json();
+        if (!response.ok) throw new Error(order.error || 'Failed to fetch order details');
+
+        document.getElementById('adminOrderModalTitle').textContent = `Order Overview: ${order.order_number}`;
+        document.getElementById('adminOrderModalBody').innerHTML = `
+            <div class="row g-3 mb-4">
+                <div class="col-md-6">
+                    <div class="p-3 bg-light rounded-3 h-100">
+                        <h6 class="fw-bold mb-2 text-success"><i class="fas fa-user me-1"></i> Customer Information</h6>
+                        <div class="small mb-1"><strong>Name:</strong> ${order.customer_name}</div>
+                        <div class="small mb-1"><strong>Phone:</strong> ${order.customer_phone}</div>
+                        <div class="small mb-1"><strong>Address:</strong> ${order.delivery_address}</div>
+                        <div class="small"><strong>Order Type:</strong> <span class="badge bg-secondary text-capitalize">${order.order_type}</span></div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="p-3 bg-light rounded-3 h-100">
+                        <h6 class="fw-bold mb-2 text-success"><i class="fas fa-file-invoice-dollar me-1"></i> Payment & Tracking</h6>
+                        <div class="small mb-1"><strong>Status:</strong> <span class="status-badge ${getStatusBadgeClass(order.order_status)}">${order.order_status}</span></div>
+                        <div class="small mb-1"><strong>Payment Method:</strong> ${order.payment_method === 'cash_on_delivery' ? 'Cash on Delivery' : 'Pay at Restaurant'}</div>
+                        <div class="small mb-1"><strong>Payment Status:</strong> 
+                            <span class="badge ${order.payment && order.payment.payment_status === 'Paid' ? 'bg-success' : 'bg-warning text-dark'}">
+                                ${order.payment ? order.payment.payment_status : 'Pending'}
+                            </span>
+                        </div>
+                        <div class="small"><strong>Placed:</strong> ${new Date(order.created_at).toLocaleString()}</div>
+                    </div>
+                </div>
+            </div>
+
+            <h6 class="fw-bold mb-2">Ordered Dishes (${order.items.length})</h6>
+            <div class="table-responsive mb-4">
+                <table class="table table-sm align-middle">
+                    <thead>
+                        <tr class="text-muted small">
+                            <th>Dish Name</th>
+                            <th class="text-center">Price</th>
+                            <th class="text-center">Quantity</th>
+                            <th class="text-end">Subtotal</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${order.items.map(it => `
+                            <tr>
+                                <td class="fw-semibold">${it.name}</td>
+                                <td class="text-center">${formatUGX(it.price)}</td>
+                                <td class="text-center">${it.quantity}</td>
+                                <td class="text-end fw-bold">${formatUGX(it.subtotal)}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td colspan="3" class="text-end text-muted">Subtotal:</td>
+                            <td class="text-end fw-semibold">${formatUGX(order.subtotal)}</td>
+                        </tr>
+                        <tr>
+                            <td colspan="3" class="text-end text-muted">Delivery Fee:</td>
+                            <td class="text-end fw-semibold">${formatUGX(order.delivery_fee)}</td>
+                        </tr>
+                        <tr>
+                            <td colspan="3" class="text-end fw-bold fs-6">Total Amount:</td>
+                            <td class="text-end fw-bold text-success fs-6">${formatUGX(order.total)}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            <!-- Status Changer Inside Modal -->
+            <div class="p-3 bg-light rounded-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div class="fw-semibold small">Change Status in MongoDB:</div>
+                <div class="d-flex gap-2">
+                    <select id="modalStatusSelect" class="form-select form-select-sm w-auto">
+                        ${STATUS_OPTIONS.map(s => `
+                            <option value="${s}" ${s === order.order_status ? 'selected' : ''}>${s}</option>
+                        `).join('')}
+                    </select>
+                    <button class="btn btn-sm btn-smartbite-primary" onclick="updateOrderStatus('${order.id}', document.getElementById('modalStatusSelect').value); bootstrap.Modal.getInstance(document.getElementById('adminOrderModal')).hide();">
+                        Update
+                    </button>
+                </div>
+            </div>
+        `;
+
+        const modal = new bootstrap.Modal(document.getElementById('adminOrderModal'));
+        modal.show();
+    } catch (e) {
+        showToast(e.message, 'error');
+    }
+}
+
+document.getElementById('orderSearchInput').addEventListener('input', () => {
+    loadAdminOrders();
+});
+
+document.addEventListener('DOMContentLoaded', loadAdminOrders);
+</script>
+{% endblock %}

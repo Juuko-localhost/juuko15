@@ -1,0 +1,236 @@
+{% extends "base.html" %}
+
+{% block title %}SmartBite Restaurant - Delicious Menu & Ordering{% endblock %}
+
+{% block content %}
+<div class="py-4 bg-white border-bottom">
+    <div class="container">
+        <div class="row align-items-center">
+            <div class="col-md-6">
+                <h1 class="fw-bold mb-1">Our Full Restaurant Menu</h1>
+                <p class="text-muted mb-0">Explore authentic Ugandan recipes & refreshing drinks cooked fresh to order.</p>
+            </div>
+            <div class="col-md-6 mt-3 mt-md-0">
+                <!-- Search Box -->
+                <div class="input-group">
+                    <span class="input-group-text bg-white border-end-0 text-muted"><i class="fas fa-search"></i></span>
+                    <input type="text" id="menuSearchInput" class="form-control border-start-0 py-2" placeholder="Search by food name, ingredient or category...">
+                    <button class="btn btn-smartbite-primary px-3" type="button" id="clearSearchBtn" style="display:none;" onclick="clearSearch()">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="container py-4">
+    <!-- Category Filter Pills -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between mb-4">
+        <div class="filter-pills mb-0" id="categoryFilterContainer">
+            <button class="filter-btn active" data-category="All" onclick="filterCategory('All')">
+                <i class="fas fa-utensils me-1"></i> All Items
+            </button>
+            <button class="filter-btn" data-category="Breakfast" onclick="filterCategory('Breakfast')">
+                <i class="fas fa-egg me-1"></i> Breakfast
+            </button>
+            <button class="filter-btn" data-category="Main Dishes" onclick="filterCategory('Main Dishes')">
+                <i class="fas fa-drumstick-bite me-1"></i> Main Dishes
+            </button>
+            <button class="filter-btn" data-category="Drinks" onclick="filterCategory('Drinks')">
+                <i class="fas fa-glass-whiskey me-1"></i> Drinks
+            </button>
+            <button class="filter-btn" data-category="Desserts" onclick="filterCategory('Desserts')">
+                <i class="fas fa-ice-cream me-1"></i> Desserts
+            </button>
+        </div>
+
+        <!-- In-Stock only filter toggle -->
+        <div class="form-check form-switch mt-2 mt-md-0">
+            <input class="form-check-input" type="checkbox" id="availableOnlySwitch" onchange="toggleAvailableOnly()">
+            <label class="form-check-label text-muted fw-semibold small" for="availableOnlySwitch">In-Stock Only</label>
+        </div>
+    </div>
+
+    <!-- Active Filter Status Bar -->
+    <div class="d-flex align-items-center justify-content-between mb-3 text-muted small">
+        <div id="itemsCountText">Loading food items from MongoDB...</div>
+    </div>
+
+    <!-- Menu Grid -->
+    <div class="row g-4" id="menuItemsGrid">
+        <div class="col-12 text-center py-5">
+            <div class="spinner-border text-success" role="status">
+                <span class="visually-hidden">Loading menu...</span>
+            </div>
+            <div class="text-muted mt-2">Retrieving dishes from MongoDB...</div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+let allMenuItems = [];
+let currentCategory = 'All';
+let availableOnly = false;
+let searchQuery = '';
+
+// Read URL category query param on page load
+const urlParams = new URLSearchParams(window.location.search);
+const initialCategory = urlParams.get('category');
+if (initialCategory) {
+    currentCategory = initialCategory;
+}
+
+async function loadMenu() {
+    try {
+        const response = await fetch('/api/menu');
+        if (!response.ok) throw new Error('Failed to fetch menu items');
+        allMenuItems = await response.json();
+        
+        // Update category pills based on URL if requested
+        if (currentCategory !== 'All') {
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                if (btn.dataset.category.toLowerCase() === currentCategory.toLowerCase()) {
+                    btn.classList.add('active');
+                } else {
+                    btn.classList.remove('active');
+                }
+            });
+        }
+
+        renderMenu();
+    } catch (e) {
+        console.error('Error loading menu:', e);
+        document.getElementById('menuItemsGrid').innerHTML = `
+            <div class="col-12 text-center text-danger py-5">
+                <i class="fas fa-exclamation-triangle fa-3x mb-3"></i>
+                <h5>Could not connect to MongoDB database</h5>
+                <p class="text-muted">${e.message}</p>
+            </div>
+        `;
+    }
+}
+
+function renderMenu() {
+    const grid = document.getElementById('menuItemsGrid');
+    const countText = document.getElementById('itemsCountText');
+
+    let filtered = allMenuItems;
+
+    // Filter by category
+    if (currentCategory && currentCategory !== 'All') {
+        filtered = filtered.filter(item => 
+            item.category.toLowerCase() === currentCategory.toLowerCase()
+        );
+    }
+
+    // Filter by available
+    if (availableOnly) {
+        filtered = filtered.filter(item => item.available === true);
+    }
+
+    // Filter by search query
+    if (searchQuery) {
+        const q = searchQuery.toLowerCase();
+        filtered = filtered.filter(item => 
+            item.name.toLowerCase().includes(q) ||
+            item.description.toLowerCase().includes(q) ||
+            item.category.toLowerCase().includes(q)
+        );
+    }
+
+    countText.innerHTML = `Showing <strong>${filtered.length}</strong> of ${allMenuItems.length} dishes in SmartBite Menu`;
+
+    if (filtered.length === 0) {
+        grid.innerHTML = `
+            <div class="col-12 text-center py-5">
+                <div class="p-5 bg-white rounded-4 border shadow-sm d-inline-block" style="max-width: 480px;">
+                    <i class="fas fa-search fa-3x text-muted mb-3"></i>
+                    <h5 class="fw-bold">No dishes found</h5>
+                    <p class="text-muted small">We couldn't find any dishes matching your filters. Try selecting another category or clear search.</p>
+                    <button class="btn btn-smartbite-outline btn-sm" onclick="resetFilters()">Reset All Filters</button>
+                </div>
+            </div>
+        `;
+        return;
+    }
+
+    grid.innerHTML = filtered.map(item => `
+        <div class="col-xl-3 col-lg-4 col-md-6">
+            <div class="food-card">
+                <div class="food-card-img-wrapper">
+                    <img src="${item.image}" alt="${item.name}" class="food-card-img" onerror="this.src='https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=700&q=80'">
+                    <span class="food-card-category">${item.category}</span>
+                    <span class="food-availability-badge ${item.available ? 'badge-in-stock' : 'badge-sold-out'}">
+                        ${item.available ? '<i class="fas fa-check-circle me-1"></i>Available' : '<i class="fas fa-times-circle me-1"></i>Sold Out'}
+                    </span>
+                </div>
+                <div class="food-card-body">
+                    <h5 class="food-title">${item.name}</h5>
+                    <p class="food-description">${item.description}</p>
+                    <div class="food-price-row">
+                        <div class="food-price">
+                            <span class="currency">UGX</span>${Math.round(item.price).toLocaleString()}
+                        </div>
+                        <button class="btn btn-sm ${item.available ? 'btn-smartbite-primary' : 'btn-secondary'} rounded-pill px-3 py-2" 
+                                ${!item.available ? 'disabled' : ''} 
+                                onclick='addToCart(${JSON.stringify(item)})'>
+                            <i class="fas fa-plus me-1"></i> Add
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `).join('');
+}
+
+function filterCategory(category) {
+    currentCategory = category;
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+        if (btn.dataset.category.toLowerCase() === category.toLowerCase()) {
+            btn.classList.add('active');
+        } else {
+            btn.classList.remove('active');
+        }
+    });
+    renderMenu();
+}
+
+function toggleAvailableOnly() {
+    availableOnly = document.getElementById('availableOnlySwitch').checked;
+    renderMenu();
+}
+
+function clearSearch() {
+    const input = document.getElementById('menuSearchInput');
+    input.value = '';
+    searchQuery = '';
+    document.getElementById('clearSearchBtn').style.display = 'none';
+    renderMenu();
+}
+
+function resetFilters() {
+    currentCategory = 'All';
+    availableOnly = false;
+    searchQuery = '';
+    document.getElementById('menuSearchInput').value = '';
+    document.getElementById('availableOnlySwitch').checked = false;
+    document.getElementById('clearSearchBtn').style.display = 'none';
+    document.querySelectorAll('.filter-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.category === 'All');
+    });
+    renderMenu();
+}
+
+// Live search listener with debounce
+document.getElementById('menuSearchInput').addEventListener('input', (e) => {
+    searchQuery = e.target.value.trim();
+    document.getElementById('clearSearchBtn').style.display = searchQuery ? 'block' : 'none';
+    renderMenu();
+});
+
+document.addEventListener('DOMContentLoaded', loadMenu);
+</script>
+{% endblock %}

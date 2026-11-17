@@ -1,0 +1,288 @@
+{% extends "admin_base.html" %}
+
+{% block page_title %}Menu Items Management{% endblock %}
+
+{% block content %}
+<div class="bg-white rounded-4 border shadow-sm p-4 mb-4">
+    <!-- Toolbar -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div class="d-flex flex-wrap gap-2 flex-grow-1" style="max-width: 600px;">
+            <div class="input-group">
+                <span class="input-group-text bg-white text-muted"><i class="fas fa-search"></i></span>
+                <input type="text" id="adminMenuSearch" class="form-control" placeholder="Search dish name or description...">
+            </div>
+            <select class="form-select w-auto" id="adminMenuCategoryFilter" onchange="loadAdminMenu()">
+                <option value="All">All Categories</option>
+                <option value="Breakfast">Breakfast</option>
+                <option value="Main Dishes">Main Dishes</option>
+                <option value="Drinks">Drinks</option>
+                <option value="Desserts">Desserts</option>
+            </select>
+        </div>
+
+        <button type="button" class="btn btn-smartbite-primary rounded-pill px-4 py-2" onclick="openAddModal()">
+            <i class="fas fa-plus-circle me-2"></i> Add New Dish
+        </button>
+    </div>
+
+    <!-- Menu Items Table -->
+    <div class="table-responsive">
+        <table class="table align-middle custom-table">
+            <thead>
+                <tr>
+                    <th style="width: 80px;">Image</th>
+                    <th>Dish Name</th>
+                    <th>Category</th>
+                    <th>Price</th>
+                    <th class="text-center">Availability</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody id="adminMenuTableBody">
+                <tr>
+                    <td colspan="6" class="text-center py-4 text-muted">
+                        <div class="spinner-border spinner-border-sm text-success me-2"></div> Loading menu from MongoDB...
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Add/Edit Food Item Modal -->
+<div class="modal fade" id="menuItemModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header border-bottom">
+                <h5 class="modal-title fw-bold" id="menuModalTitle">Add New Food Item</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="menuItemForm" onsubmit="handleSaveMenuItem(event)">
+                <div class="modal-body p-4">
+                    <input type="hidden" id="editItemId">
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">Dish Name <span class="text-danger">*</span></label>
+                        <input type="text" id="itemName" class="form-control" placeholder="e.g. Royal Chicken Luwombo" required>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-6">
+                            <label class="form-label fw-semibold small">Category <span class="text-danger">*</span></label>
+                            <input list="categoryDatalist" id="itemCategory" class="form-control" placeholder="Select or type..." required>
+                            <datalist id="categoryDatalist">
+                                <option value="Breakfast">
+                                <option value="Main Dishes">
+                                <option value="Drinks">
+                                <option value="Desserts">
+                            </datalist>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label fw-semibold small">Price (UGX) <span class="text-danger">*</span></label>
+                            <input type="number" id="itemPrice" class="form-control" placeholder="e.g. 15000" min="500" step="500" required>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">Description</label>
+                        <textarea id="itemDescription" class="form-control" rows="2" placeholder="Ingredients, preparation and flavor notes..."></textarea>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">Image URL</label>
+                        <input type="url" id="itemImage" class="form-control" placeholder="https://images.unsplash.com/...">
+                        <small class="text-muted">Direct image URL (e.g. Unsplash). Leave blank for default placeholder.</small>
+                    </div>
+
+                    <div class="form-check form-switch mt-3">
+                        <input class="form-check-input" type="checkbox" id="itemAvailable" checked>
+                        <label class="form-check-label fw-semibold small" for="itemAvailable">Available / In Stock</label>
+                    </div>
+                </div>
+                <div class="modal-footer border-top">
+                    <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" id="saveMenuBtn" class="btn btn-smartbite-primary rounded-pill px-4">
+                        <i class="fas fa-save me-1"></i> Save to MongoDB
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+let adminMenuItems = [];
+let itemModalInstance = null;
+
+async function loadAdminMenu() {
+    const tbody = document.getElementById('adminMenuTableBody');
+    const category = document.getElementById('adminMenuCategoryFilter').value;
+    const search = document.getElementById('adminMenuSearch').value.trim();
+
+    try {
+        let url = `/api/menu?category=${encodeURIComponent(category)}&search=${encodeURIComponent(search)}`;
+        const response = await fetch(url);
+        if (!response.ok) throw new Error('Failed to load menu items');
+        adminMenuItems = await response.json();
+
+        if (adminMenuItems.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-muted">No dishes found in MongoDB matching current query.</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = adminMenuItems.map(item => `
+            <tr>
+                <td>
+                    <img src="${item.image}" alt="${item.name}" 
+                         class="rounded-3 shadow-sm" 
+                         style="width: 50px; height: 50px; object-fit: cover;"
+                         onerror="this.src='https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=700&q=80'">
+                </td>
+                <td>
+                    <div class="fw-bold text-dark">${item.name}</div>
+                    <small class="text-muted text-truncate d-inline-block" style="max-width: 320px;">${item.description}</small>
+                </td>
+                <td>
+                    <span class="badge bg-light text-dark border">${item.category}</span>
+                </td>
+                <td class="fw-bold text-success">
+                    ${formatUGX(item.price)}
+                </td>
+                <td class="text-center">
+                    <div class="form-check form-switch d-inline-block">
+                        <input class="form-check-input" type="checkbox" ${item.available ? 'checked' : ''} 
+                               onchange="toggleItemAvailability('${item.id}', this.checked)">
+                    </div>
+                    <div class="small ${item.available ? 'text-success' : 'text-danger'} fw-semibold">
+                        ${item.available ? 'In Stock' : 'Sold Out'}
+                    </div>
+                </td>
+                <td class="text-end">
+                    <button class="btn btn-sm btn-light border me-1" title="Edit" onclick="openEditModal('${item.id}')">
+                        <i class="fas fa-edit text-primary"></i>
+                    </button>
+                    <button class="btn btn-sm btn-light border text-danger" title="Delete" onclick="deleteMenuItem('${item.id}', '${item.name.replace(/'/g, "\\'")}')">
+                        <i class="fas fa-trash-alt"></i>
+                    </button>
+                </td>
+            </tr>
+        `).join('');
+
+    } catch (e) {
+        console.error('Menu load error:', e);
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-danger"><i class="fas fa-exclamation-triangle me-2"></i> ${e.message}</td></tr>`;
+    }
+}
+
+function openAddModal() {
+    document.getElementById('editItemId').value = '';
+    document.getElementById('menuItemForm').reset();
+    document.getElementById('itemAvailable').checked = true;
+    document.getElementById('menuModalTitle').textContent = 'Add New Dish to MongoDB';
+    itemModalInstance = new bootstrap.Modal(document.getElementById('menuItemModal'));
+    itemModalInstance.show();
+}
+
+function openEditModal(itemId) {
+    const item = adminMenuItems.find(i => i.id === itemId);
+    if (!item) return;
+
+    document.getElementById('editItemId').value = item.id;
+    document.getElementById('itemName').value = item.name;
+    document.getElementById('itemCategory').value = item.category;
+    document.getElementById('itemPrice').value = item.price;
+    document.getElementById('itemDescription').value = item.description || '';
+    document.getElementById('itemImage').value = item.image || '';
+    document.getElementById('itemAvailable').checked = item.available;
+
+    document.getElementById('menuModalTitle').textContent = `Edit Dish: ${item.name}`;
+    itemModalInstance = new bootstrap.Modal(document.getElementById('menuItemModal'));
+    itemModalInstance.show();
+}
+
+async function handleSaveMenuItem(e) {
+    e.preventDefault();
+    const itemId = document.getElementById('editItemId').value;
+    const name = document.getElementById('itemName').value.trim();
+    const category = document.getElementById('itemCategory').value.trim();
+    const price = parseFloat(document.getElementById('itemPrice').value);
+    const description = document.getElementById('itemDescription').value.trim();
+    const image = document.getElementById('itemImage').value.trim();
+    const available = document.getElementById('itemAvailable').checked;
+
+    const payload = { name, category, price, description, image, available };
+    const btn = document.getElementById('saveMenuBtn');
+    btn.disabled = true;
+
+    try {
+        let url = '/api/menu';
+        let method = 'POST';
+
+        if (itemId) {
+            url = `/api/menu/${itemId}`;
+            method = 'PUT';
+        }
+
+        const res = await fetch(url, {
+            method: method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Failed to save menu item');
+
+        showToast(itemId ? 'Food item updated in MongoDB!' : 'Food item added to MongoDB!', 'success');
+        if (itemModalInstance) itemModalInstance.hide();
+        loadAdminMenu();
+    } catch (err) {
+        showToast(err.message, 'error');
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+async function toggleItemAvailability(itemId, isAvailable) {
+    try {
+        const res = await fetch(`/api/menu/${itemId}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ available: isAvailable })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Failed to update availability');
+
+        showToast(`Availability updated to ${isAvailable ? 'In Stock' : 'Sold Out'}`, 'success');
+        loadAdminMenu();
+    } catch (e) {
+        showToast(e.message, 'error');
+        loadAdminMenu();
+    }
+}
+
+async function deleteMenuItem(itemId, itemName) {
+    if (!confirm(`Are you sure you want to permanently delete "${itemName}" from MongoDB?`)) {
+        return;
+    }
+
+    try {
+        const res = await fetch(`/api/menu/${itemId}`, { method: 'DELETE' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Failed to delete dish');
+
+        showToast(`"${itemName}" deleted from MongoDB.`, 'warning');
+        loadAdminMenu();
+    } catch (e) {
+        showToast(e.message, 'error');
+    }
+}
+
+document.getElementById('adminMenuSearch').addEventListener('input', () => {
+    loadAdminMenu();
+});
+
+document.addEventListener('DOMContentLoaded', loadAdminMenu);
+</script>
+{% endblock %}

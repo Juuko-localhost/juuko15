@@ -1,0 +1,18 @@
+# Python bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Environments
+.venv/
+venv/
+ENV/
+
+# Sensitive environment variables
+# Note: Keep .env.example tracked so people know what variables to configure
+.env
+!.env.example
+
+# OS generated files
+.DS_Store
+Thumbs.db

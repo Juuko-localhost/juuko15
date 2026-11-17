@@ -1,0 +1,314 @@
+{% extends "base.html" %}
+
+{% block title %}Track Your Order - SmartBite Restaurant{% endblock %}
+
+{% block content %}
+<div class="py-4 bg-white border-bottom">
+    <div class="container">
+        <h1 class="fw-bold mb-1">Live Order Tracking</h1>
+        <p class="text-muted mb-0">Follow your meal's preparation and delivery status in real time.</p>
+    </div>
+</div>
+
+<div class="container py-5">
+    <!-- Search Order Form -->
+    <div class="bg-white rounded-4 border shadow-sm p-4 mb-4" style="max-width: 680px; margin: 0 auto;">
+        <label class="form-label fw-bold mb-2">Search Your Order by Order Number or Phone</label>
+        <div class="input-group">
+            <span class="input-group-text bg-white"><i class="fas fa-barcode text-success"></i></span>
+            <input type="text" id="trackInput" class="form-control py-2" 
+                   placeholder="e.g. SB-20261116-1001 or +256 700 123 456" 
+                   value="{{ order_number or '' }}">
+            <button class="btn btn-smartbite-primary px-4" type="button" onclick="trackOrder()">
+                <i class="fas fa-search me-1"></i> Track
+            </button>
+        </div>
+        <small class="text-muted mt-2 d-block">
+            <i class="fas fa-info-circle me-1"></i> You received your order number on screen immediately after checkout.
+        </small>
+    </div>
+
+    <!-- Tracking Result Display -->
+    <div id="trackingResultArea" style="max-width: 820px; margin: 0 auto;">
+        <div class="text-center text-muted py-4">
+            <i class="fas fa-motorcycle fa-3x text-muted mb-3 opacity-50"></i>
+            <p>Enter your order number or phone number above to track your fresh food.</p>
+        </div>
+    </div>
+
+    <!-- Customer Order History (If Logged In) -->
+    {% if current_user %}
+    <div class="mt-5" style="max-width: 820px; margin: 0 auto;">
+        <h5 class="fw-bold mb-3"><i class="fas fa-history me-2 text-success"></i> Your Recent Orders</h5>
+        <div id="customerHistoryContainer" class="bg-white rounded-4 border shadow-sm p-3">
+            <div class="text-center py-3 text-muted">
+                <div class="spinner-border spinner-border-sm text-success me-2"></div> Loading your order history...
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const initialOrderNumber = "{{ order_number or '' }}";
+
+const STATUS_STEPS = ["Pending", "Confirmed", "Preparing", "Ready", "Completed"];
+
+function getStatusBadgeClass(status) {
+    switch (status) {
+        case 'Pending': return 'status-pending';
+        case 'Confirmed': return 'status-confirmed';
+        case 'Preparing': return 'status-preparing';
+        case 'Ready': return 'status-ready';
+        case 'Completed': return 'status-completed';
+        case 'Cancelled': return 'status-cancelled';
+        default: return 'status-pending';
+    }
+}
+
+function getStepIcon(stepName) {
+    switch (stepName) {
+        case 'Pending': return 'fa-receipt';
+        case 'Confirmed': return 'fa-check';
+        case 'Preparing': return 'fa-fire';
+        case 'Ready': return 'fa-box-open';
+        case 'Completed': return 'fa-smile-beam';
+        default: return 'fa-circle';
+    }
+}
+
+async function trackOrder(orderNumToSearch) {
+    const inputVal = orderNumToSearch || document.getElementById('trackInput').value.trim();
+    const resultArea = document.getElementById('trackingResultArea');
+
+    if (!inputVal) {
+        showToast('Please enter an order number or phone number.', 'warning');
+        return;
+    }
+
+    resultArea.innerHTML = `
+        <div class="text-center py-5">
+            <div class="spinner-border text-success" role="status"></div>
+            <div class="text-muted mt-2">Searching MongoDB records...</div>
+        </div>
+    `;
+
+    try {
+        let url = `/api/orders/${encodeURIComponent(inputVal)}`;
+        let response = await fetch(url);
+
+        if (!response.ok) {
+            // If direct order fetch fails, try query parameter search (e.g. phone)
+            url = `/api/orders?phone=${encodeURIComponent(inputVal)}`;
+            response = await fetch(url);
+            if (!response.ok) throw new Error('Order not found');
+            const list = await response.json();
+            if (list.length > 0) {
+                renderOrderDetails(list[0]);
+                return;
+            } else {
+                throw new Error('No orders found matching this number or phone.');
+            }
+        }
+
+        const order = await response.json();
+        renderOrderDetails(order);
+
+    } catch (e) {
+        console.error('Tracking error:', e);
+        resultArea.innerHTML = `
+            <div class="bg-white rounded-4 border shadow-sm p-5 text-center">
+                <i class="fas fa-search-minus fa-3x text-warning mb-3"></i>
+                <h4 class="fw-bold">No Order Found</h4>
+                <p class="text-muted">We could not find an order with identifier <strong>"${inputVal}"</strong> in MongoDB.</p>
+                <div class="small text-muted">Please double-check your order number or phone number and try again.</div>
+            </div>
+        `;
+    }
+}
+
+function renderOrderDetails(order) {
+    const resultArea = document.getElementById('trackingResultArea');
+    const isCancelled = order.order_status === 'Cancelled';
+    const currentStepIndex = STATUS_STEPS.indexOf(order.order_status);
+
+    resultArea.innerHTML = `
+        <div class="bg-white rounded-4 border shadow-sm p-4 p-md-5">
+            <!-- Header -->
+            <div class="d-flex flex-wrap justify-content-between align-items-center pb-3 border-bottom mb-4">
+                <div>
+                    <span class="text-muted small">Order Identifier</span>
+                    <h3 class="fw-bold text-success mb-0">${order.order_number}</h3>
+                    <small class="text-muted">Placed on ${new Date(order.created_at).toLocaleString()}</small>
+                </div>
+                <div class="text-md-end mt-2 mt-md-0">
+                    <span class="status-badge ${getStatusBadgeClass(order.order_status)} fs-6">
+                        <i class="fas fa-circle fa-xs me-1"></i> ${order.order_status}
+                    </span>
+                    <div class="small text-muted mt-1">
+                        Type: <strong class="text-capitalize">${order.order_type}</strong>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Stepper Progress Bar -->
+            ${isCancelled ? `
+                <div class="alert alert-danger py-3 text-center rounded-3 mb-4">
+                    <i class="fas fa-times-circle fa-lg me-2"></i> This order was cancelled. Please contact restaurant support if you have questions.
+                </div>
+            ` : `
+                <div class="tracking-stepper">
+                    ${STATUS_STEPS.map((step, idx) => {
+                        let stepClass = '';
+                        if (idx < currentStepIndex) stepClass = 'completed';
+                        else if (idx === currentStepIndex) stepClass = 'active';
+
+                        return `
+                            <div class="tracking-step ${stepClass}">
+                                <div class="step-icon">
+                                    <i class="fas ${getStepIcon(step)}"></i>
+                                </div>
+                                <div class="step-title">${step}</div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            `}
+
+            <!-- Order Details Grid -->
+            <div class="row g-4 mb-4">
+                <div class="col-md-6">
+                    <div class="p-3 bg-light rounded-3 h-100">
+                        <h6 class="fw-bold mb-2"><i class="fas fa-user text-muted me-1"></i> Customer & Delivery</h6>
+                        <div class="small mb-1"><strong>Name:</strong> ${order.customer_name}</div>
+                        <div class="small mb-1"><strong>Phone:</strong> ${order.customer_phone}</div>
+                        <div class="small"><strong>Address:</strong> ${order.delivery_address}</div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="p-3 bg-light rounded-3 h-100">
+                        <h6 class="fw-bold mb-2"><i class="fas fa-wallet text-muted me-1"></i> Payment Summary</h6>
+                        <div class="small mb-1"><strong>Method:</strong> ${order.payment_method === 'cash_on_delivery' ? 'Cash on Delivery' : 'Pay at Restaurant'}</div>
+                        <div class="small mb-1"><strong>Status:</strong> 
+                            <span class="badge ${order.payment && order.payment.payment_status === 'Paid' ? 'bg-success' : 'bg-warning text-dark'}">
+                                ${order.payment ? order.payment.payment_status : 'Pending'}
+                            </span>
+                        </div>
+                        <div class="small"><strong>Delivery Fee:</strong> ${formatUGX(order.delivery_fee)}</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Items Breakdown Table -->
+            <h6 class="fw-bold mb-3"><i class="fas fa-utensils me-1 text-success"></i> Ordered Items (${order.items.length})</h6>
+            <div class="table-responsive mb-4">
+                <table class="table table-sm align-middle">
+                    <thead>
+                        <tr class="text-muted small">
+                            <th>Dish</th>
+                            <th class="text-center">Price</th>
+                            <th class="text-center">Quantity</th>
+                            <th class="text-end">Subtotal</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${order.items.map(it => `
+                            <tr>
+                                <td class="fw-semibold">${it.name}</td>
+                                <td class="text-center">${formatUGX(it.price)}</td>
+                                <td class="text-center">${it.quantity}</td>
+                                <td class="text-end fw-bold">${formatUGX(it.subtotal)}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td colspan="3" class="text-end text-muted">Subtotal:</td>
+                            <td class="text-end fw-semibold">${formatUGX(order.subtotal)}</td>
+                        </tr>
+                        <tr>
+                            <td colspan="3" class="text-end text-muted">Delivery Fee:</td>
+                            <td class="text-end fw-semibold">${formatUGX(order.delivery_fee)}</td>
+                        </tr>
+                        <tr>
+                            <td colspan="3" class="text-end fw-bold fs-6">Total Amount:</td>
+                            <td class="text-end fw-bold fs-6 text-success">${formatUGX(order.total)}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center">
+                <button class="btn btn-sm btn-outline-secondary" onclick="window.print()">
+                    <i class="fas fa-print me-1"></i> Print Receipt
+                </button>
+                <a href="{{ url_for('menu') }}" class="btn btn-smartbite-primary btn-sm">
+                    <i class="fas fa-plus me-1"></i> Order Again
+                </a>
+            </div>
+        </div>
+    `;
+}
+
+// Load customer history if logged in
+async function loadCustomerHistory() {
+    const container = document.getElementById('customerHistoryContainer');
+    if (!container) return;
+
+    try {
+        const response = await fetch('/api/orders');
+        if (!response.ok) return;
+        const orders = await response.json();
+
+        if (orders.length === 0) {
+            container.innerHTML = `<div class="text-center py-3 text-muted small">You haven't placed any orders yet.</div>`;
+            return;
+        }
+
+        container.innerHTML = `
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="text-muted small">
+                        <tr>
+                            <th>Order #</th>
+                            <th>Date</th>
+                            <th>Items</th>
+                            <th>Total</th>
+                            <th>Status</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${orders.map(o => `
+                            <tr>
+                                <td class="fw-bold text-success">${o.order_number}</td>
+                                <td class="small text-muted">${new Date(o.created_at).toLocaleDateString()}</td>
+                                <td class="small">${o.items.length} item(s)</td>
+                                <td class="fw-semibold">${formatUGX(o.total)}</td>
+                                <td><span class="status-badge ${getStatusBadgeClass(o.order_status)}">${o.order_status}</span></td>
+                                <td class="text-end">
+                                    <button class="btn btn-sm btn-smartbite-outline py-1 px-2" onclick="trackOrder('${o.order_number}')">
+                                        View
+                                    </button>
+                                </td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            </div>
+        `;
+    } catch (e) {
+        console.error('History load error:', e);
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    loadCustomerHistory();
+    if (initialOrderNumber) {
+        trackOrder(initialOrderNumber);
+    }
+});
+</script>
+{% endblock %}

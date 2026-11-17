@@ -1,0 +1,355 @@
+{% extends "admin_base.html" %}
+
+{% block page_title %}Dashboard & Analytics{% endblock %}
+
+{% block content %}
+<!-- Metric Cards Row -->
+<div class="row g-4 mb-4" id="statsCardsRow">
+    <!-- Total Orders -->
+    <div class="col-xl-3 col-sm-6">
+        <div class="stat-card">
+            <div class="d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="stat-label">Total Orders Placed</div>
+                    <div class="stat-value" id="statTotalOrders">...</div>
+                </div>
+                <div class="stat-icon blue">
+                    <i class="fas fa-shopping-cart"></i>
+                </div>
+            </div>
+            <div class="mt-3 small text-muted">
+                <span class="text-warning fw-bold" id="statPendingOrders">...</span> pending review
+            </div>
+        </div>
+    </div>
+
+    <!-- Total Revenue -->
+    <div class="col-xl-3 col-sm-6">
+        <div class="stat-card">
+            <div class="d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="stat-label">Completed Revenue</div>
+                    <div class="stat-value text-success" id="statTotalRevenue" style="font-size: 1.6rem;">...</div>
+                </div>
+                <div class="stat-icon green">
+                    <i class="fas fa-money-bill-wave"></i>
+                </div>
+            </div>
+            <div class="mt-3 small text-muted">
+                <i class="fas fa-check-circle text-success me-1"></i> Based on verified orders
+            </div>
+        </div>
+    </div>
+
+    <!-- Registered Customers -->
+    <div class="col-xl-3 col-sm-6">
+        <div class="stat-card">
+            <div class="d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="stat-label">Registered Customers</div>
+                    <div class="stat-value" id="statTotalCustomers">...</div>
+                </div>
+                <div class="stat-icon purple">
+                    <i class="fas fa-user-friends"></i>
+                </div>
+            </div>
+            <div class="mt-3 small text-muted">
+                <i class="fas fa-users text-primary me-1"></i> Active user profiles
+            </div>
+        </div>
+    </div>
+
+    <!-- Available Food Items -->
+    <div class="col-xl-3 col-sm-6">
+        <div class="stat-card">
+            <div class="d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="stat-label">Active Dishes</div>
+                    <div class="stat-value text-warning" id="statAvailableDishes">...</div>
+                </div>
+                <div class="stat-icon gold">
+                    <i class="fas fa-utensils"></i>
+                </div>
+            </div>
+            <div class="mt-3 small text-muted">
+                <span id="statTotalDishes">...</span> total recipes in database
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Order Status Quick Summary Bar -->
+<div class="bg-white rounded-4 border shadow-sm p-4 mb-4">
+    <h6 class="fw-bold mb-3"><i class="fas fa-tasks me-2 text-success"></i> Real-time Order Pipeline Status</h6>
+    <div class="row g-2 text-center" id="statusPillsRow">
+        <div class="col"><div class="p-2 rounded-3 bg-light"><div class="fw-bold text-warning" id="cntPending">-</div><small class="text-muted">Pending</small></div></div>
+        <div class="col"><div class="p-2 rounded-3 bg-light"><div class="fw-bold text-info" id="cntConfirmed">-</div><small class="text-muted">Confirmed</small></div></div>
+        <div class="col"><div class="p-2 rounded-3 bg-light"><div class="fw-bold text-primary" id="cntPreparing">-</div><small class="text-muted">Preparing</small></div></div>
+        <div class="col"><div class="p-2 rounded-3 bg-light"><div class="fw-bold text-danger" id="cntReady">-</div><small class="text-muted">Ready</small></div></div>
+        <div class="col"><div class="p-2 rounded-3 bg-light"><div class="fw-bold text-success" id="cntCompleted">-</div><small class="text-muted">Completed</small></div></div>
+        <div class="col"><div class="p-2 rounded-3 bg-light"><div class="fw-bold text-secondary" id="cntCancelled">-</div><small class="text-muted">Cancelled</small></div></div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <!-- Recent Orders Table -->
+    <div class="col-lg-8">
+        <div class="bg-white rounded-4 border shadow-sm p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0">Recent Customer Orders</h5>
+                <a href="{{ url_for('manage_orders') }}" class="btn btn-sm btn-smartbite-outline">
+                    View All Orders <i class="fas fa-arrow-right ms-1"></i>
+                </a>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table align-middle">
+                    <thead class="text-muted small">
+                        <tr>
+                            <th>Order #</th>
+                            <th>Customer</th>
+                            <th>Type</th>
+                            <th>Total</th>
+                            <th>Status</th>
+                            <th class="text-end">Update</th>
+                        </tr>
+                    </thead>
+                    <tbody id="recentOrdersTableBody">
+                        <tr>
+                            <td colspan="6" class="text-center py-4 text-muted">
+                                <div class="spinner-border spinner-border-sm text-success me-2"></div> Loading orders...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Category Sales Breakdown -->
+    <div class="col-lg-4">
+        <div class="bg-white rounded-4 border shadow-sm p-4 h-100">
+            <h5 class="fw-bold mb-3">Sales by Category</h5>
+            <div id="categorySalesList" class="d-flex flex-column gap-3">
+                <div class="text-center py-4 text-muted">Loading breakdown...</div>
+            </div>
+            
+            <hr class="my-4">
+            
+            <div class="p-3 bg-light rounded-3">
+                <div class="fw-bold small mb-1"><i class="fas fa-lightbulb text-warning me-1"></i> Academic Note</div>
+                <small class="text-muted" style="line-height: 1.5; display: block;">
+                    Statistics above are computed live via MongoDB aggregation pipelines (<code>$group</code>, <code>$unwind</code>, <code>$lookup</code>) from collections <code>orders</code> and <code>menu_items</code>.
+                </small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Order Detail Modal -->
+<div class="modal fade" id="orderDetailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header border-bottom">
+                <h5 class="modal-title fw-bold" id="modalOrderTitle">Order Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4" id="modalOrderBody">
+                <!-- Loaded dynamically -->
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const STATUS_OPTIONS = ["Pending", "Confirmed", "Preparing", "Ready", "Completed", "Cancelled"];
+
+function getStatusBadgeClass(status) {
+    switch (status) {
+        case 'Pending': return 'status-pending';
+        case 'Confirmed': return 'status-confirmed';
+        case 'Preparing': return 'status-preparing';
+        case 'Ready': return 'status-ready';
+        case 'Completed': return 'status-completed';
+        case 'Cancelled': return 'status-cancelled';
+        default: return 'status-pending';
+    }
+}
+
+async function loadDashboardData() {
+    try {
+        const response = await fetch('/api/admin/dashboard');
+        if (!response.ok) throw new Error('Failed to load dashboard metrics');
+        const data = await response.json();
+
+        // 1. Update KPI stats
+        document.getElementById('statTotalOrders').textContent = data.total_orders;
+        document.getElementById('statTotalRevenue').textContent = formatUGX(data.total_revenue);
+        document.getElementById('statTotalCustomers').textContent = data.registered_customers;
+        document.getElementById('statAvailableDishes').textContent = data.available_food_items;
+        document.getElementById('statTotalDishes').textContent = data.total_food_items;
+        document.getElementById('statPendingOrders').textContent = data.pending_orders;
+
+        // 2. Status counts
+        const sc = data.status_counts || {};
+        document.getElementById('cntPending').textContent = sc.Pending || 0;
+        document.getElementById('cntConfirmed').textContent = sc.Confirmed || 0;
+        document.getElementById('cntPreparing').textContent = sc.Preparing || 0;
+        document.getElementById('cntReady').textContent = sc.Ready || 0;
+        document.getElementById('cntCompleted').textContent = sc.Completed || 0;
+        document.getElementById('cntCancelled').textContent = sc.Cancelled || 0;
+
+        // 3. Render recent orders
+        const tbody = document.getElementById('recentOrdersTableBody');
+        if (!data.recent_orders || data.recent_orders.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-muted">No orders found in MongoDB.</td></tr>`;
+        } else {
+            tbody.innerHTML = data.recent_orders.map(o => `
+                <tr>
+                    <td>
+                        <a href="javascript:void(0)" class="fw-bold text-success text-decoration-none" onclick="viewOrderModal('${o.id}')">
+                            ${o.order_number}
+                        </a>
+                        <div class="text-muted" style="font-size: 0.72rem;">${new Date(o.created_at).toLocaleDateString()}</div>
+                    </td>
+                    <td>
+                        <div class="fw-semibold small">${o.customer_name}</div>
+                        <div class="text-muted small">${o.customer_phone}</div>
+                    </td>
+                    <td><span class="badge bg-light text-dark border text-capitalize">${o.order_type}</span></td>
+                    <td class="fw-bold text-success small">${formatUGX(o.total)}</td>
+                    <td>
+                        <span class="status-badge ${getStatusBadgeClass(o.order_status)}" style="font-size: 0.75rem;">
+                            ${o.order_status}
+                        </span>
+                    </td>
+                    <td class="text-end">
+                        <select class="form-select form-select-sm d-inline-block w-auto" onchange="quickUpdateStatus('${o.id}', this.value)">
+                            ${STATUS_OPTIONS.map(s => `
+                                <option value="${s}" ${s === o.order_status ? 'selected' : ''}>${s}</option>
+                            `).join('')}
+                        </select>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        // 4. Category sales breakdown
+        const catList = document.getElementById('categorySalesList');
+        if (!data.sales_by_category || data.sales_by_category.length === 0) {
+            catList.innerHTML = `<div class="text-muted small text-center py-3">No sales recorded yet.</div>`;
+        } else {
+            catList.innerHTML = data.sales_by_category.map(c => `
+                <div class="p-3 border rounded-3 bg-light">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="fw-bold text-dark small">${c.category}</span>
+                        <span class="badge bg-success-subtle text-success">${c.items_sold} dishes sold</span>
+                    </div>
+                    <div class="fw-bold text-success">${formatUGX(c.revenue)}</div>
+                </div>
+            `).join('');
+        }
+
+    } catch (e) {
+        console.error('Dashboard load error:', e);
+        showToast(e.message, 'error');
+    }
+}
+
+async function quickUpdateStatus(orderId, newStatus) {
+    try {
+        const response = await fetch(`/api/orders/${orderId}/status`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: newStatus })
+        });
+        const res = await response.json();
+        if (!response.ok) throw new Error(res.error || 'Failed to update order status');
+
+        showToast(`Order status updated to "${newStatus}"!`, 'success');
+        loadDashboardData();
+    } catch (e) {
+        showToast(e.message, 'error');
+        loadDashboardData();
+    }
+}
+
+async function viewOrderModal(orderId) {
+    try {
+        const response = await fetch(`/api/orders/${orderId}`);
+        const order = await response.json();
+        if (!response.ok) throw new Error(order.error || 'Failed to fetch order');
+
+        document.getElementById('modalOrderTitle').textContent = `Order Details: ${order.order_number}`;
+        document.getElementById('modalOrderBody').innerHTML = `
+            <div class="row g-3 mb-4">
+                <div class="col-md-6">
+                    <div class="p-3 bg-light rounded-3">
+                        <div class="fw-bold mb-1">Customer Information</div>
+                        <div class="small"><strong>Name:</strong> ${order.customer_name}</div>
+                        <div class="small"><strong>Phone:</strong> ${order.customer_phone}</div>
+                        <div class="small"><strong>Address:</strong> ${order.delivery_address}</div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="p-3 bg-light rounded-3">
+                        <div class="fw-bold mb-1">Order Details</div>
+                        <div class="small"><strong>Status:</strong> <span class="status-badge ${getStatusBadgeClass(order.order_status)}">${order.order_status}</span></div>
+                        <div class="small"><strong>Order Type:</strong> ${order.order_type}</div>
+                        <div class="small"><strong>Payment Method:</strong> ${order.payment_method}</div>
+                        <div class="small"><strong>Placed:</strong> ${new Date(order.created_at).toLocaleString()}</div>
+                    </div>
+                </div>
+            </div>
+
+            <h6 class="fw-bold mb-2">Items Breakdown:</h6>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle">
+                    <thead>
+                        <tr class="text-muted small">
+                            <th>Item</th>
+                            <th class="text-center">Price</th>
+                            <th class="text-center">Qty</th>
+                            <th class="text-end">Subtotal</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${order.items.map(it => `
+                            <tr>
+                                <td>${it.name}</td>
+                                <td class="text-center">${formatUGX(it.price)}</td>
+                                <td class="text-center">${it.quantity}</td>
+                                <td class="text-end fw-semibold">${formatUGX(it.subtotal)}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td colspan="3" class="text-end text-muted">Subtotal:</td>
+                            <td class="text-end fw-semibold">${formatUGX(order.subtotal)}</td>
+                        </tr>
+                        <tr>
+                            <td colspan="3" class="text-end text-muted">Delivery Fee:</td>
+                            <td class="text-end fw-semibold">${formatUGX(order.delivery_fee)}</td>
+                        </tr>
+                        <tr>
+                            <td colspan="3" class="text-end fw-bold">Total:</td>
+                            <td class="text-end fw-bold text-success fs-6">${formatUGX(order.total)}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        `;
+
+        const modal = new bootstrap.Modal(document.getElementById('orderDetailModal'));
+        modal.show();
+    } catch (e) {
+        showToast(e.message, 'error');
+    }
+}
+
+document.addEventListener('DOMContentLoaded', loadDashboardData);
+</script>
+{% endblock %}

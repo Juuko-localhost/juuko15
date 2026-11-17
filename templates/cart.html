@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+
+{% block title %}Your Shopping Cart - SmartBite Restaurant{% endblock %}
+
+{% block content %}
+<div class="py-4 bg-white border-bottom">
+    <div class="container">
+        <h1 class="fw-bold mb-1">Your Shopping Cart</h1>
+        <p class="text-muted mb-0">Review your selected dishes before proceeding to secure checkout.</p>
+    </div>
+</div>
+
+<div class="container py-5">
+    <div class="row g-4" id="cartContentRow">
+        <!-- Rendered by JavaScript -->
+        <div class="col-12 text-center py-5">
+            <div class="spinner-border text-success" role="status"></div>
+            <div class="text-muted mt-2">Loading your cart...</div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function renderCartPage() {
+    const cart = getCart();
+    const container = document.getElementById('cartContentRow');
+
+    if (!cart || cart.length === 0) {
+        container.innerHTML = `
+            <div class="col-12 text-center py-5">
+                <div class="p-5 bg-white rounded-4 border shadow-sm d-inline-block" style="max-width: 520px;">
+                    <div class="brand-icon mx-auto mb-3" style="width: 70px; height: 70px; font-size: 2rem;">
+                        <i class="fas fa-shopping-bag"></i>
+                    </div>
+                    <h3 class="fw-bold mb-2">Your Cart is Currently Empty</h3>
+                    <p class="text-muted mb-4">Looks like you haven't added any of our delicious Ugandan dishes yet.</p>
+                    <a href="{{ url_for('menu') }}" class="btn btn-smartbite-primary px-4 py-2">
+                        <i class="fas fa-book-open me-2"></i> Browse Our Menu
+                    </a>
+                </div>
+            </div>
+        `;
+        return;
+    }
+
+    const subtotal = getCartSubtotal();
+    const deliveryFee = 3000; // standard delivery estimate
+    const total = subtotal + deliveryFee;
+
+    container.innerHTML = `
+        <!-- Cart Items List -->
+        <div class="col-lg-8">
+            <div class="bg-white rounded-4 border shadow-sm p-4">
+                <div class="d-flex align-items-center justify-content-between pb-3 border-bottom mb-3">
+                    <h5 class="fw-bold mb-0">Items in Order (${cart.length})</h5>
+                    <button class="btn btn-sm btn-outline-danger" onclick="if(confirm('Are you sure you want to clear your cart?')) { clearCart(); renderCartPage(); }">
+                        <i class="fas fa-trash-alt me-1"></i> Clear Cart
+                    </button>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table align-middle">
+                        <thead>
+                            <tr class="text-muted small">
+                                <th>Item</th>
+                                <th>Price</th>
+                                <th class="text-center" style="width: 140px;">Quantity</th>
+                                <th class="text-end">Subtotal</th>
+                                <th class="text-center" style="width: 50px;"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${cart.map(item => `
+                                <tr>
+                                    <td>
+                                        <div class="d-flex align-items-center gap-3">
+                                            <img src="${item.image}" alt="${item.name}" 
+                                                 class="rounded-3 shadow-sm" 
+                                                 style="width: 60px; height: 60px; object-fit: cover;"
+                                                 onerror="this.src='https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=700&q=80'">
+                                            <div>
+                                                <div class="fw-bold text-dark">${item.name}</div>
+                                                <small class="text-muted">${item.category || ''}</small>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <span class="fw-semibold">${formatUGX(item.price)}</span>
+                                    </td>
+                                    <td>
+                                        <div class="d-flex align-items-center justify-content-center gap-2">
+                                            <button class="btn btn-sm btn-light border rounded-circle" style="width: 32px; height: 32px;" onclick="updateQuantity('${item.id}', -1)">
+                                                <i class="fas fa-minus small"></i>
+                                            </button>
+                                            <span class="fw-bold px-2">${item.quantity}</span>
+                                            <button class="btn btn-sm btn-light border rounded-circle" style="width: 32px; height: 32px;" onclick="updateQuantity('${item.id}', 1)">
+                                                <i class="fas fa-plus small"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                    <td class="text-end fw-bold text-success">
+                                        ${formatUGX(item.price * item.quantity)}
+                                    </td>
+                                    <td class="text-center">
+                                        <button class="btn btn-sm btn-link text-danger p-0" title="Remove" onclick="removeFromCart('${item.id}')">
+                                            <i class="fas fa-trash-alt"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center pt-3 border-top mt-3">
+                    <a href="{{ url_for('menu') }}" class="btn btn-smartbite-outline btn-sm">
+                        <i class="fas fa-arrow-left me-1"></i> Add More Food
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Order Summary & Checkout CTA -->
+        <div class="col-lg-4">
+            <div class="bg-white rounded-4 border shadow-sm p-4 sticky-top" style="top: 100px;">
+                <h5 class="fw-bold mb-3">Order Summary</h5>
+                
+                <div class="d-flex justify-content-between py-2 border-bottom">
+                    <span class="text-muted">Items Subtotal</span>
+                    <span class="fw-bold">${formatUGX(subtotal)}</span>
+                </div>
+                
+                <div class="d-flex justify-content-between py-2 border-bottom">
+                    <span class="text-muted">Standard Delivery</span>
+                    <span class="fw-semibold text-muted">${formatUGX(deliveryFee)}</span>
+                </div>
+
+                <div class="d-flex justify-content-between py-3 mb-4">
+                    <span class="h5 fw-bold mb-0">Estimated Total</span>
+                    <span class="h5 fw-bold text-success mb-0">${formatUGX(total)}</span>
+                </div>
+
+                <a href="{{ url_for('checkout') }}" class="btn btn-smartbite-accent w-100 py-3 rounded-pill fw-bold fs-6">
+                    <i class="fas fa-credit-card me-2"></i> Proceed to Checkout
+                </a>
+
+                <div class="mt-3 p-3 bg-light rounded-3 text-muted small">
+                    <i class="fas fa-info-circle text-primary me-1"></i> Actual delivery fee and order type (delivery or pickup) will be finalized at checkout.
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+document.addEventListener('DOMContentLoaded', renderCartPage);
+</script>
+{% endblock %}
