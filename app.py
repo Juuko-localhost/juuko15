@@ -3,7 +3,8 @@ from flask import Flask, render_template, session, redirect, url_for, jsonify, r
 from werkzeug.exceptions import HTTPException
 from pymongo.errors import PyMongoError, ServerSelectionTimeoutError
 from config import Config
-from database import check_connection, init_indexes
+from database import check_connection, init_indexes, menu_col, users_col
+from seed import seed_database
 from routes.auth import auth_bp
 from routes.menu import menu_bp
 from routes.orders import orders_bp
@@ -19,6 +20,9 @@ def create_app():
         if ok:
             print(f"[SmartBite App] {msg}")
             init_indexes()
+            if menu_col().count_documents({}) == 0 and users_col().count_documents({}) == 0:
+                print("[SmartBite App] Empty database detected; running initial seed...")
+                seed_database()
         else:
             print(f"[SmartBite App WARNING] {msg}")
     except Exception as e:
