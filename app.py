@@ -1,5 +1,7 @@
 import os
 from flask import Flask, render_template, session, redirect, url_for, jsonify, request
+from werkzeug.exceptions import HTTPException
+from pymongo.errors import PyMongoError, ServerSelectionTimeoutError
 from config import Config
 from database import check_connection, init_indexes
 from routes.auth import auth_bp
@@ -117,16 +119,32 @@ def create_app():
         }), 200 if db_ok else 503
 
     # Error handling
-    @app.errorhandler(404)
-    def page_not_found(e):
+    @app.errorhandler(ServerSelectionTimeoutError)
+    @app.errorhandler(PyMongoError)
+    def handle_database_error(e):
+        app.logger.exception("MongoDB error: %s", e)
         if request.path.startswith("/api/"):
-            return jsonify({"error": "Resource not found."}), 404
-        return render_template("index.html"), 404
+            return jsonify({
+                "error": "Database connection error. Please ensure MongoDB is running and accessible."
+            }), 503
+        return render_template("index.html"), 503
 
-    @app.errorhandler(500)
-    def internal_error(e):
+    @app.errorhandler(HTTPException)
+    def handle_http_error(e):
         if request.path.startswith("/api/"):
-            return jsonify({"error": "Internal server error."}), 500
+            return jsonify({"error": e.description or e.name}), e.code
+        if e.code == 404:
+            return render_template("index.html"), 404
+        return render_template("index.html"), e.code or 500
+
+    @app.errorhandler(Exception)
+    def handle_unexpected_error(e):
+        app.logger.exception("Unhandled error: %s", e)
+        if request.path.startswith("/api/"):
+            message = f"Server error: {str(e)}" if app.debug else "Internal server error."
+            return jsonify({"error": message}), 500
+        if app.debug:
+            raise e
         return render_template("index.html"), 500
 
     return app

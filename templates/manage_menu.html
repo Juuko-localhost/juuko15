@@ -124,8 +124,9 @@ async function loadAdminMenu() {
     try {
         let url = `/api/menu?category=${encodeURIComponent(category)}&search=${encodeURIComponent(search)}`;
         const response = await fetch(url);
-        if (!response.ok) throw new Error('Failed to load menu items');
-        adminMenuItems = await response.json();
+        const data = await parseJsonResponse(response);
+        if (!response.ok) throw new Error(data.error || 'Failed to load menu items');
+        adminMenuItems = data;
 
         if (adminMenuItems.length === 0) {
             tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-muted">No dishes found in MongoDB matching current query.</td></tr>`;
@@ -231,7 +232,7 @@ async function handleSaveMenuItem(e) {
             body: JSON.stringify(payload)
         });
 
-        const data = await res.json();
+        const data = await parseJsonResponse(res);
         if (!res.ok) throw new Error(data.error || 'Failed to save menu item');
 
         showToast(itemId ? 'Food item updated in MongoDB!' : 'Food item added to MongoDB!', 'success');
@@ -251,7 +252,7 @@ async function toggleItemAvailability(itemId, isAvailable) {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ available: isAvailable })
         });
-        const data = await res.json();
+        const data = await parseJsonResponse(res);
         if (!res.ok) throw new Error(data.error || 'Failed to update availability');
 
         showToast(`Availability updated to ${isAvailable ? 'In Stock' : 'Sold Out'}`, 'success');
@@ -269,7 +270,7 @@ async function deleteMenuItem(itemId, itemName) {
 
     try {
         const res = await fetch(`/api/menu/${itemId}`, { method: 'DELETE' });
-        const data = await res.json();
+        const data = await parseJsonResponse(res);
         if (!res.ok) throw new Error(data.error || 'Failed to delete dish');
 
         showToast(`"${itemName}" deleted from MongoDB.`, 'warning');

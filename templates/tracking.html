@@ -104,7 +104,7 @@ async function trackOrder(orderNumToSearch) {
             url = `/api/orders?phone=${encodeURIComponent(inputVal)}`;
             response = await fetch(url);
             if (!response.ok) throw new Error('Order not found');
-            const list = await response.json();
+            const list = await parseJsonResponse(response);
             if (list.length > 0) {
                 renderOrderDetails(list[0]);
                 return;
@@ -113,7 +113,7 @@ async function trackOrder(orderNumToSearch) {
             }
         }
 
-        const order = await response.json();
+        const order = await parseJsonResponse(response);
         renderOrderDetails(order);
 
     } catch (e) {
@@ -260,7 +260,7 @@ async function loadCustomerHistory() {
     try {
         const response = await fetch('/api/orders');
         if (!response.ok) return;
-        const orders = await response.json();
+        const orders = await parseJsonResponse(response);
 
         if (orders.length === 0) {
             container.innerHTML = `<div class="text-center py-3 text-muted small">You haven't placed any orders yet.</div>`;

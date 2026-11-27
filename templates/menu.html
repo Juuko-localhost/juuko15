@@ -86,8 +86,9 @@ if (initialCategory) {
 async function loadMenu() {
     try {
         const response = await fetch('/api/menu');
-        if (!response.ok) throw new Error('Failed to fetch menu items');
-        allMenuItems = await response.json();
+        const data = await parseJsonResponse(response);
+        if (!response.ok) throw new Error(data.error || 'Failed to fetch menu items');
+        allMenuItems = data;
         
         // Update category pills based on URL if requested
         if (currentCategory !== 'All') {

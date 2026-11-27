@@ -181,8 +181,8 @@ function getStatusBadgeClass(status) {
 async function loadDashboardData() {
     try {
         const response = await fetch('/api/admin/dashboard');
-        if (!response.ok) throw new Error('Failed to load dashboard metrics');
-        const data = await response.json();
+        const data = await parseJsonResponse(response);
+        if (!response.ok) throw new Error(data.error || 'Failed to load dashboard metrics');
 
         // 1. Update KPI stats
         document.getElementById('statTotalOrders').textContent = data.total_orders;
@@ -265,7 +265,7 @@ async function quickUpdateStatus(orderId, newStatus) {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ status: newStatus })
         });
-        const res = await response.json();
+        const res = await parseJsonResponse(response);
         if (!response.ok) throw new Error(res.error || 'Failed to update order status');
 
         showToast(`Order status updated to "${newStatus}"!`, 'success');
@@ -279,7 +279,7 @@ async function quickUpdateStatus(orderId, newStatus) {
 async function viewOrderModal(orderId) {
     try {
         const response = await fetch(`/api/orders/${orderId}`);
-        const order = await response.json();
+        const order = await parseJsonResponse(response);
         if (!response.ok) throw new Error(order.error || 'Failed to fetch order');
 
         document.getElementById('modalOrderTitle').textContent = `Order Details: ${order.order_number}`;

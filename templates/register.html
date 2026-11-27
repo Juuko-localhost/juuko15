@@ -102,7 +102,7 @@ async function handleRegister(e) {
             })
         });
 
-        const data = await response.json();
+        const data = await parseJsonResponse(response);
 
         if (!response.ok) {
             throw new Error(data.error || 'Registration failed.');

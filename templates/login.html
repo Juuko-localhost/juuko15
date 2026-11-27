@@ -88,7 +88,7 @@ async function handleLogin(e) {
             body: JSON.stringify({ email, password })
         });
 
-        const data = await response.json();
+        const data = await parseJsonResponse(response);
 
         if (!response.ok) {
             throw new Error(data.error || 'Login failed. Please check your credentials.');

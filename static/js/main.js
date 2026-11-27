@@ -147,6 +147,28 @@ function showToast(message, type = 'success') {
     }, 4000);
 }
 
+// --- Safe API Response Parsing ---
+async function parseJsonResponse(response) {
+    const contentType = response.headers.get('content-type') || '';
+    const text = await response.text();
+
+    if (!text) {
+        if (!response.ok) {
+            throw new Error(`Request failed (${response.status} ${response.statusText || 'Error'}).`);
+        }
+        return {};
+    }
+
+    try {
+        return JSON.parse(text);
+    } catch (e) {
+        if (contentType.includes('text/html') || text.trimStart().startsWith('<')) {
+            throw new Error(`Server returned an unexpected HTML response (${response.status}). Please ensure the Flask server and MongoDB are running.`);
+        }
+        throw new Error(`Invalid server response (${response.status}).`);
+    }
+}
+
 // --- Logout Action ---
 async function logoutUser() {
     try {

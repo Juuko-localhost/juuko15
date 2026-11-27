@@ -243,7 +243,7 @@ async function submitOrder() {
             body: JSON.stringify(payload)
         });
 
-        const data = await response.json();
+        const data = await parseJsonResponse(response);
 
         if (!response.ok) {
             throw new Error(data.error || 'Failed to place order.');

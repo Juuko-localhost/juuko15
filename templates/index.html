@@ -182,7 +182,8 @@
 document.addEventListener('DOMContentLoaded', async () => {
     try {
         const response = await fetch('/api/menu?limit=6');
-        const items = await response.json();
+        const items = await parseJsonResponse(response);
+        if (!response.ok) throw new Error(items.error || 'Failed to load menu');
         const container = document.getElementById('popularItemsContainer');
 
         if (!items || items.length === 0) {

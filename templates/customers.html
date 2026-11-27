@@ -50,8 +50,9 @@ async function loadCustomers() {
     const tbody = document.getElementById('customersTableBody');
     try {
         const response = await fetch('/api/customers');
-        if (!response.ok) throw new Error('Failed to fetch customers');
-        allCustomers = await response.json();
+        const data = await parseJsonResponse(response);
+        if (!response.ok) throw new Error(data.error || 'Failed to fetch customers');
+        allCustomers = data;
 
         renderCustomersTable();
     } catch (e) {
