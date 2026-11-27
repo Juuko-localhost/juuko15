@@ -20,7 +20,7 @@ def create_app():
         if ok:
             print(f"[SmartBite App] {msg}")
             init_indexes()
-            if menu_col().count_documents({}) == 0 and users_col().count_documents({}) == 0:
+            if menu_col().count_documents({}) == 0:
                 print("[SmartBite App] Empty database detected; running initial seed...")
                 seed_database()
         else:
